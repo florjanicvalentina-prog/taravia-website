@@ -4,20 +4,24 @@
     <loc>https://taravia.hr/</loc>
     <xhtml:link rel="alternate" hreflang="hr" href="https://taravia.hr/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://taravia.hr/en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://taravia.hr/"/>
   </url>
   <url>
     <loc>https://taravia.hr/en</loc>
     <xhtml:link rel="alternate" hreflang="hr" href="https://taravia.hr/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://taravia.hr/en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://taravia.hr/"/>
   </url>
   <url>
     <loc>https://taravia.hr/privatnost</loc>
     <xhtml:link rel="alternate" hreflang="hr" href="https://taravia.hr/privatnost"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://taravia.hr/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://taravia.hr/privatnost"/>
   </url>
   <url>
     <loc>https://taravia.hr/privacy</loc>
     <xhtml:link rel="alternate" hreflang="hr" href="https://taravia.hr/privatnost"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://taravia.hr/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://taravia.hr/privatnost"/>
   </url>
 </urlset>
