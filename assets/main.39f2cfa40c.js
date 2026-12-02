@@ -1,0 +1,169 @@
+/* TARAVIA d.o.o. — site script (shared by every page and language).
+   Page-specific texts come from data-* attributes in the HTML, so this file
+   never needs to change when the copy changes. */
+(function () {
+  "use strict";
+
+  var doc = document;
+  var root = doc.documentElement;
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function $(sel, ctx) { return (ctx || doc).querySelector(sel); }
+  function $$(sel, ctx) { return Array.prototype.slice.call((ctx || doc).querySelectorAll(sel)); }
+  function storage(key, value) {
+    try {
+      if (value === undefined) return window.localStorage.getItem(key);
+      window.localStorage.setItem(key, value);
+    } catch (e) { /* private mode / blocked storage */ }
+    return null;
+  }
+
+  /* ---------- Year in footer ---------- */
+  $$("[data-year]").forEach(function (el) { el.textContent = new Date().getFullYear(); });
+
+  /* ---------- Header: background on scroll ---------- */
+  var header = $(".site-header");
+  if (header && !header.classList.contains("is-solid")) {
+    var ticking = false;
+    var onScroll = function () {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(function () {
+        header.classList.toggle("is-scrolled", window.scrollY > 20);
+        ticking = false;
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  /* ---------- Mobile menu ---------- */
+  var burger = $(".burger");
+  var menu = $("#links");
+  function setMenu(open) {
+    if (!burger || !menu) return;
+    menu.classList.toggle("is-open", open);
+    burger.setAttribute("aria-expanded", open ? "true" : "false");
+    doc.body.classList.toggle("nav-open", open);
+  }
+  if (burger && menu) {
+    burger.addEventListener("click", function () { setMenu(!menu.classList.contains("is-open")); });
+    doc.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && menu.classList.contains("is-open")) { setMenu(false); burger.focus(); }
+    });
+    doc.addEventListener("click", function (e) {
+      if (menu.classList.contains("is-open") && !menu.contains(e.target) && !burger.contains(e.target)) setMenu(false);
+    });
+    $$("a", menu).forEach(function (a) { a.addEventListener("click", function () { setMenu(false); }); });
+    window.addEventListener("resize", function () { if (window.innerWidth > 980) setMenu(false); });
+  }
+
+  /* ---------- Reveal on scroll ---------- */
+  var reveal = $$(".reveal");
+  if ("IntersectionObserver" in window && !reduceMotion) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.classList.add("is-in"); io.unobserve(entry.target); }
+      });
+    }, { threshold: 0.12 });
+    reveal.forEach(function (el) { io.observe(el); });
+  } else {
+    reveal.forEach(function (el) { el.classList.add("is-in"); });
+  }
+
+  /* ---------- Hero video: load after the page, skip on data-saver / reduced motion ---------- */
+  var video = $("video[data-src]");
+  if (video) {
+    var conn = navigator.connection || {};
+    var skip = reduceMotion || conn.saveData || /(^|-)2g$/.test(conn.effectiveType || "");
+    if (!skip) {
+      var start = function () {
+        video.src = video.getAttribute("data-src");
+        video.muted = true;
+        var p = video.play();
+        if (p && p.catch) p.catch(function () { /* autoplay blocked: poster stays */ });
+      };
+      if (doc.readyState === "complete") start(); else window.addEventListener("load", start);
+    }
+  }
+
+  /* ---------- Quote form ---------- */
+  var form = $("#quoteForm");
+  if (form) {
+    var status = $("#status", form);
+    var button = $("button[type=submit]", form);
+    var buttonHtml = button.innerHTML;
+    var msg = form.dataset; // data-endpoint, data-lang, data-sending, data-ok, data-err
+
+    var setStatus = function (text, cls) {
+      status.textContent = text;
+      status.className = "form__status" + (cls ? " " + cls : "");
+    };
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (form.botcheck && form.botcheck.checked) return; // honeypot
+      if (!form.checkValidity()) {
+        form.classList.add("was-validated");
+        var firstInvalid = $(":invalid", form);
+        if (firstInvalid) firstInvalid.focus();
+        form.reportValidity && form.reportValidity();
+        return;
+      }
+
+      var val = function (id) { return ($("#" + id, form).value || "").trim(); };
+      var payload = {
+        name: val("name"), phone: val("phone"), email: val("email"),
+        service: val("service"), details: val("details"),
+        botcheck: "", lang: msg.lang
+      };
+
+      button.disabled = true;
+      button.textContent = msg.sending;
+      form.setAttribute("aria-busy", "true");
+      setStatus("", "");
+
+      var controller = window.AbortController ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
+
+      fetch(msg.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined
+      })
+        .then(function (r) { return r.json().catch(function () { return { success: false }; }); })
+        .then(function (r) {
+          if (!r || !r.success) throw new Error("send failed");
+          setStatus(msg.ok, "is-ok");
+          form.reset();
+          form.classList.remove("was-validated");
+        })
+        .catch(function () { setStatus(msg.err, "is-err"); })
+        .then(function () {
+          if (timer) clearTimeout(timer);
+          button.disabled = false;
+          button.innerHTML = buttonHtml;
+          form.removeAttribute("aria-busy");
+          status.focus && status.focus({ preventScroll: true });
+        });
+    });
+  }
+
+  /* ---------- Cookie notice ---------- */
+  var COOKIE_KEY = "taravia_cookie_choice"; // same key as before: visitors are not asked again
+  var notice = $("#cookie");
+  if (notice && !storage(COOKIE_KEY)) {
+    setTimeout(function () {
+      notice.hidden = false;
+      window.requestAnimationFrame(function () { notice.classList.add("is-visible"); });
+    }, 700);
+    $$("[data-cookie]", notice).forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        storage(COOKIE_KEY, btn.getAttribute("data-cookie"));
+        notice.classList.remove("is-visible");
+        setTimeout(function () { notice.hidden = true; }, 450);
+      });
+    });
+  }
+})();
